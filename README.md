@@ -1,137 +1,116 @@
-# MiniCrawl 🔥
+# MiniCrawl 🔍
 
-A **self-hosted Firecrawl-compatible API** written in Go. Scrape, search, crawl, and map websites — turn any web page into clean, LLM-ready markdown with structured metadata.
+**A self-hosted web scraping, search, crawling, and URL discovery API — powered by Go.**
+
+MiniCrawl takes any web page and turns it into clean, LLM-ready markdown with structured metadata. It bundles optional built-in web search via SearXNG so you can search the web, scrape results, crawl sites, and map URLs — all from one API, with zero API keys required.
+
+## At a Glance
+
+```bash
+# Start with built-in web search (recommended)
+docker compose up --build -d
+
+# Scrape a URL → clean markdown + metadata
+curl -X POST localhost:3000/v1/scrape \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://example.com"}'
+
+# Search the web → structured results
+curl -X POST localhost:3000/v1/search \
+  -H "Content-Type: application/json" \
+  -d '{"query":"golang web scraping","limit":5}'
+
+# Crawl a website → array of pages with markdown
+curl -X POST localhost:3000/v1/crawl \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://docs.example.com","limit":20,"maxDepth":3}'
+
+# Discover all URLs on a site
+curl -X POST localhost:3000/v1/map \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://docs.example.com"}'
+
+# Scrape multiple URLs at once
+curl -X POST localhost:3000/v1/batch-scrape \
+  -H "Content-Type: application/json" \
+  -d '{"urls":["https://example.com","https://example.org"]}'
+```
 
 ## Features
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/v1/scrape` | POST | Convert any URL to markdown, HTML, metadata, or JSON |
-| `/v1/search` | POST | Search the web with **built-in web search** (SearXNG sidecar) and optional full-page scraping |
-| `/v1/crawl` | POST | Crawl a website up to a configurable depth and page limit |
-| `/v1/map` | POST | Discover all URLs on a website (HTML links + sitemap.xml) |
-| `/v1/batch-scrape` | POST | Scrape multiple URLs concurrently |
+| Endpoint | Method | What It Does |
+|----------|--------|--------------|
+| `/v1/scrape` | POST | Convert a URL to markdown, HTML, metadata, or JSON |
+| `/v1/search` | POST | Search the web via SearXNG or DuckDuckGo, optionally scrape full pages |
+| `/v1/crawl` | POST | Crawl a site with configurable depth, page limit, and concurrent workers |
+| `/v1/map` | POST | Discover all URLs on a site (parses HTML + sitemap.xml) |
+| `/v1/batch-scrape` | POST | Scrape up to 10 URLs concurrently in one call |
+| `/health` | GET | Health check |
 
-### ✨ Enhanced Output (v2)
+### LLM-Ready Output
 
-MiniCrawl now returns **LLM-friendly structured JSON** with:
+Every scrape response includes **structured metadata** designed for LLM consumption:
 
-1. **TL;DR-first mode** — Every scrape returns `type`, `word_count`, and `sections[]` with heading summaries before the full content
-2. **Token-budget-aware truncation** — When content exceeds ~4000 tokens, you get a clear truncation warning with remaining section names and sizes
-3. **Search with citations** — Search results include `published_date`, `source`, `relevance_score`, plus `total_results` and `backend_used` at the top level
-4. **Content chunks** — Long pages are split into ~4K-token chunks aligned to section boundaries
+- **`word_count`** — total word count of the markdown content
+- **`type`** — automatic page classification (`documentation`, `blog`, `api-ref`, `forum`, `landing`, `web`)
+- **`sections[]`** — extracted headings with line numbers and brief summaries
+- **`content_chunks[]`** — content split into ~4K-token chunks aligned to section boundaries
+- **`truncation`** — present when content exceeds ~4000 tokens; lists remaining sections with sizes
+- **`metadata`** — title, description, language, published date, author, site name, status code
 
-## Quick Start (Recommended)
+### Built-in Web Search (Docker Compose)
 
-Docker Compose is the recommended way to run MiniCrawl with built-in web search:
+When run with Docker Compose, MiniCrawl bundles **SearXNG** as an internal sidecar — a meta-search engine that queries **multiple zero-key search engines** simultaneously and aggregates results.
 
-```bash
-# Start MiniCrawl + SearXNG sidecar
-docker compose up --build -d
+- No API keys needed
+- SearXNG runs on an internal network (not exposed publicly)
+- MiniCrawl falls back to DuckDuckGo if SearXNG is unavailable
+- Search results include `relevance_score`, `source` domain, `published_date`, and `total_results`
+- Optionally scrape each result into full markdown (`"scrape": true`)
 
-# Check health
-curl localhost:3000/health
+**Engines available out of the box:** DuckDuckGo, Google, Startpage, Qwant, Mojeek, Marginalia, Brave, Wikipedia.
 
-# Search the web (built-in, no API keys needed)
-curl -X POST localhost:3000/v1/search \
-  -H "Content-Type: application/json" \
-  -d '{"query":"golang web scraping","limit":3}'
+### Standalone Binary (No Docker)
 
-# Scrape a URL
-curl -X POST localhost:3000/v1/scrape \
-  -H "Content-Type: application/json" \
-  -d '{"url":"https://example.com","formats":["markdown","metadata"]}'
-```
-
-Search works out of the box — MiniCrawl bundles **SearXNG** as an internal sidecar for zero-key meta-search across multiple engines (DuckDuckGo, Google, Startpage, Qwant, Mojeek, Brave, and more).
-
-## Quick Start (without Docker)
-
-For local development without Docker, MiniCrawl runs as a standalone binary with DuckDuckGo fallback:
+Without Docker, MiniCrawl runs as a single Go binary and uses DuckDuckGo as the search backend:
 
 ```bash
-# Build and run
 go build -o minicrawl .
 ./minicrawl
 ```
 
+No dependencies to install. No databases to set up.
+
+## Quick Start
+
+### 1. Docker Compose (with built-in web search)
+
 ```bash
-# Search (uses DuckDuckGo by default)
-curl -X POST localhost:3000/v1/search \
+git clone https://github.com/your-org/minicrawl
+cd minicrawl
+docker compose up --build -d
+curl localhost:3000/health
+```
+
+### 2. Standalone Binary
+
+```bash
+go build -o minicrawl .
+./minicrawl
+
+# In another terminal:
+curl -X POST localhost:3000/v1/scrape \
   -H "Content-Type: application/json" \
-  -d '{"query":"golang web scraping","limit":3}'
+  -d '{"url":"https://go.dev"}'
 ```
 
-To use the full search aggregation (SearXNG) without Docker, run SearXNG separately and point MiniCrawl to it:
+### 3. Pointing to an External SearXNG Instance
 
 ```bash
-# Point to an external SearXNG instance
-SEARXNG_URL=http://localhost:8080 ./minicrawl
-
-# Without SEARXNG_URL, MiniCrawl falls back to DuckDuckGo automatically
+SEARXNG_URL=http://my-searxng:8080 ./minicrawl
 ```
 
-## Enhanced Output Examples
-
-### Scrape — TL;DR first with sections
-
-```json
-{
-  "success": true,
-  "data": {
-    "url": "https://go.dev/doc/go1.26",
-    "type": "documentation",
-    "word_count": 8500,
-    "sections": [
-      {"heading": "Language changes", "line_start": 42, "summary": "new() accepts expressions, self-referencing generics"},
-      {"heading": "Runtime", "line_start": 120, "summary": "Green Tea GC now default, 10-40% improvement"}
-    ],
-    "content_chunks": [
-      {"index": 0, "token_estimate": 950, "start_line": 1, "end_line": 41},
-      {"index": 1, "token_estimate": 1100, "start_line": 42, "end_line": 119}
-    ],
-    "truncation": {
-      "max_tokens": 4000,
-      "total_tokens": 12000,
-      "remaining_sections": [
-        {"heading": "Pprof", "char_count": 3400},
-        {"heading": "Ports", "char_count": 2100}
-      ]
-    },
-    "markdown": "# Go 1.26 Release Notes\n\n...content up to 4000 tokens...\n\n⛔ Content truncated at ~4000 tokens (page has ~12000 total tokens)\n   Remaining sections: \"Pprof\" (3400 chars), \"Ports\" (2100 chars)\n",
-    "metadata": {
-      "title": "Go 1.26 Release Notes",
-      "description": "The Go 1.26 release introduces...",
-      "language": "en",
-      "sourceURL": "https://go.dev/doc/go1.26",
-      "statusCode": 200,
-      "published": "2026-02-01",
-      "siteName": "go.dev"
-    }
-  }
-}
-```
-
-### Search — with citations and metadata
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "title": "Go 1.26 Release Notes",
-      "url": "https://go.dev/doc/go1.26",
-      "content": "The Go 1.26 release notes introduce the Green Tea GC...",
-      "published_date": "2026-02-01",
-      "source": "go.dev",
-      "relevance_score": 0.95
-    }
-  ],
-  "total_results": 42,
-  "backend_used": "minicrawl-websearch",
-  "query": "latest Go release"
-}
-```
+Without `SEARXNG_URL`, search falls back to DuckDuckGo automatically.
 
 ## API Reference
 
@@ -148,55 +127,114 @@ SEARXNG_URL=http://localhost:8080 ./minicrawl
 }
 ```
 
-**Response fields:**
-| Field | Description |
-|-------|-------------|
-| `url` | The scraped URL |
-| `markdown` | Clean markdown content (truncated if over ~4K tokens) |
-| `type` | Page classification: `documentation`, `blog`, `api-ref`, `forum`, `landing`, `web` |
-| `word_count` | Total word count of the markdown content |
-| `sections[]` | Extracted headings with line numbers and summaries |
-| `content_chunks[]` | Token-budget-aligned content segments |
-| `truncation` | Present only when content exceeds 4000 tokens; lists remaining sections |
-| `metadata.title` | Page title |
-| `metadata.description` | Meta description or OG description |
-| `metadata.published` | Published date (from meta tags) |
-| `metadata.author` | Author (from meta tags) |
-| `metadata.siteName` | Site name (from OG meta or URL host) |
-| `metadata.language` | HTML lang attribute |
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `url` | string | required | The URL to scrape |
+| `formats` | string[] | `["markdown"]` | Output formats: `markdown`, `html`, `metadata`, `json` |
+| `onlyMainContent` | bool | `false` | Extract main article content only (uses readability) |
+| `timeout` | int | `30000` | Timeout in milliseconds (max 60000) |
+| `skipTlsVerification` | bool | `false` | Skip TLS certificate verification |
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "url": "https://go.dev/doc/go1.26",
+    "markdown": "# Go 1.26 Release Notes\n\n...",
+    "type": "documentation",
+    "word_count": 8500,
+    "sections": [
+      {
+        "heading": "Language changes",
+        "line_start": 42,
+        "summary": "new() accepts expressions, self-referencing generics"
+      },
+      {
+        "heading": "Runtime",
+        "line_start": 120,
+        "summary": "Green Tea GC now default, 10-40% improvement"
+      }
+    ],
+    "content_chunks": [
+      {"index": 0, "token_estimate": 950, "content": "...", "start_line": 1, "end_line": 41},
+      {"index": 1, "token_estimate": 1100, "content": "...", "start_line": 42, "end_line": 119}
+    ],
+    "truncation": {
+      "max_tokens": 4000,
+      "total_tokens": 12000,
+      "remaining_sections": [
+        {"heading": "Pprof", "char_count": 3400},
+        {"heading": "Ports", "char_count": 2100}
+      ]
+    },
+    "metadata": {
+      "title": "Go 1.26 Release Notes",
+      "description": "The Go 1.26 release introduces...",
+      "language": "en",
+      "sourceURL": "https://go.dev/doc/go1.26",
+      "statusCode": 200,
+      "published": "2026-02-01",
+      "author": "The Go Team",
+      "siteName": "go.dev"
+    }
+  }
+}
+```
+
+When content exceeds ~4000 tokens:
+- The `markdown` field is truncated with a note listing remaining sections
+- The `truncation` object is populated with remaining section names and sizes
+- The `content_chunks` array still contains all chunks (programmatic access to the full content)
 
 ### POST /v1/search
 
 **Request:**
 ```json
 {
-  "query": "latest AI news",
+  "query": "latest Go release",
   "limit": 5,
   "scrape": true,
   "backend": "minicrawl-websearch"
 }
 ```
 
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `query` | string | required | Search query |
+| `limit` | int | `5` | Max results (max 20) |
+| `scrape` | bool | `false` | Scrape each result into full markdown |
+| `backend` | string | `"minicrawl-websearch"` | Search backend to use |
+
 **Backend options:**
+
 | Value | Behavior |
 |-------|----------|
-| `"minicrawl-websearch"` | Default. Uses SearXNG (bundled sidecar) if `SEARXNG_URL` is set; falls back to DuckDuckGo |
-| `"searxng"` | Compatibility alias — same as `"minicrawl-websearch"` |
-| `"duckduckgo"` | Explicit fallback — skips SearXNG entirely, uses DuckDuckGo directly |
-| `""` (unset) | Same as `"minicrawl-websearch"` |
+| `"minicrawl-websearch"` | Default. Uses SearXNG if `SEARXNG_URL` is set; falls back to DuckDuckGo |
+| `"searxng"` | Alias for `"minicrawl-websearch"` |
+| `"duckduckgo"` | Uses DuckDuckGo directly, skips SearXNG entirely |
 
-**Response fields:**
-| Field | Description |
-|-------|-------------|
-| `data[].title` | Result title |
-| `data[].url` | Result URL |
-| `data[].content` | Search snippet |
-| `data[].highlight` | Highlighted snippet (DuckDuckGo) |
-| `data[].published_date` | Estimated published date |
-| `data[].source` | Source domain |
-| `data[].relevance_score` | Position-based score (0.0–1.0) |
-| `total_results` | Total results count |
-| `backend_used` | Which search backend was used |
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "title": "Go 1.26 Release Notes",
+      "url": "https://go.dev/doc/go1.26",
+      "content": "The Go 1.26 release notes introduce the Green Tea GC...",
+      "markdown": "# Go 1.26...",
+      "highlight": "The Go 1.26 release introduces...",
+      "published_date": "2026-02-01",
+      "source": "go.dev",
+      "relevance_score": 0.95
+    }
+  ],
+  "total_results": 42,
+  "backend_used": "minicrawl-websearch",
+  "query": "latest Go release"
+}
+```
 
 ### POST /v1/crawl
 
@@ -209,6 +247,35 @@ SEARXNG_URL=http://localhost:8080 ./minicrawl
 }
 ```
 
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `url` | string | required | Starting URL |
+| `limit` | int | `10` | Max pages to crawl |
+| `maxDepth` | int | `2` | Max link depth to follow |
+
+Crawls the site BFS-style with up to 5 concurrent workers. Only follows same-domain links. Skips binary file extensions (PDF, images, video, etc.).
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "url": "https://docs.example.com",
+      "markdown": "# Getting Started...",
+      "title": "Documentation",
+      "depth": 0
+    },
+    {
+      "url": "https://docs.example.com/guide",
+      "markdown": "# Guide...",
+      "title": "User Guide",
+      "depth": 1
+    }
+  ]
+}
+```
+
 ### POST /v1/map
 
 **Request:**
@@ -218,82 +285,157 @@ SEARXNG_URL=http://localhost:8080 ./minicrawl
 }
 ```
 
-## Built-in Web Search (SearXNG Sidecar)
+Discovers all URLs on a site by:
+1. Parsing all `<a href>` links on the page (same-domain, HTML pages only)
+2. Checking `sitemap.xml` (including gzipped sitemaps and sitemap indexes)
+3. Merging and deduplicating results
 
-MiniCrawl bundles **SearXNG** as an internal sidecar container for zero-key meta-search. This is the default when using Docker Compose.
-
-### How it works
-
-1. **SearXNG** runs as `minicrawl-searxng` on the internal Compose network (port 8080, not exposed externally)
-2. **MiniCrawl** (`minicrawl-api`) connects to `http://searxng:8080` via the `SEARXNG_URL` env var
-3. When you call `POST /v1/search`, MiniCrawl queries SearXNG, normalizes results, optionally scrapes each result into markdown, and returns LLM-ready JSON
-4. If SearXNG is unavailable, MiniCrawl **automatically falls back** to DuckDuckGo
-
-### Curated search engines (zero-key, no setup required)
-
-| Engine | Description |
-|--------|-------------|
-| DuckDuckGo | Privacy-focused web search |
-| Google | General web search (rate-limited without API key) |
-| Startpage | Privacy-focused, Google results |
-| Qwant | European privacy search |
-| Mojeek | Independent search index |
-| Marginalia | Text-focused, independent search |
-| Brave | Brave Search free tier |
-| Wikipedia | General knowledge |
-
-All engines are free and require no API keys. To add paid or private engines, edit `searxng/settings.yml` and re-run `docker compose up -d`.
-
-### Customizing SearXNG
-
-```bash
-# Edit the SearXNG settings
-nano searxng/settings.yml
-
-# Restart to apply changes
-docker compose restart searxng
+**Response:**
+```json
+{
+  "success": true,
+  "data": [
+    "https://docs.example.com/",
+    "https://docs.example.com/guide",
+    "https://docs.example.com/api"
+  ]
+}
 ```
 
-### Without Docker
+### POST /v1/batch-scrape
 
-If you're running MiniCrawl as a standalone binary, you can point it to any SearXNG instance:
-
-```bash
-# Your own SearXNG instance
-SEARXNG_URL=http://my-searxng:8080 ./minicrawl
-
-# Or use a hosted instance
-SEARXNG_URL=https://my-searxng.example.com ./minicrawl
+**Request:**
+```json
+{
+  "urls": ["https://example.com", "https://example.org"],
+  "formats": ["markdown"]
+}
 ```
 
-Without `SEARXNG_URL`, MiniCrawl falls back to DuckDuckGo directly.
+Scrapes all URLs concurrently (up to 10 at a time). Results are returned in the order they complete, not the order of input.
+
+**Response:**
+```json
+{
+  "success": true,
+  "total": 2,
+  "data": [
+    {"url": "https://example.com", "markdown": "...", "metadata": {...}},
+    {"url": "https://example.org", "markdown": "...", "metadata": {...}}
+  ]
+}
+```
 
 ## Configuration
 
-| Environment Variable | Default | Description |
-|---------------------|---------|-------------|
-| `PORT` | `3000` | Server port |
-| `SEARXNG_URL` | (unset) | SearXNG instance URL for search. Falls back to DuckDuckGo if not set. |
-| `SEARXNG_SECRET_KEY` | `changeme_...` | SearXNG secret key (set a strong random value in production) |
-| `MINICRAWL_PORT` | `3000` | Host port mapping for Docker Compose |
+### Environment Variables
 
-## Docker
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PORT` | `3000` | Server port |
+| `SEARXNG_URL` | (unset) | SearXNG instance URL. When set, `/v1/search` uses SearXNG. When unset, falls back to DuckDuckGo. |
+| `SEARXNG_SECRET_KEY` | `changeme_...` | SearXNG secret key (set a strong random value in production) |
+| `MINICRAWL_PORT` | `3000` | Host port mapping in Docker Compose |
+
+### Docker
 
 ```bash
-# Build and run with SearXNG sidecar (recommended)
+# With SearXNG sidecar (recommended)
 docker compose up --build -d
 
-# Run MiniCrawl standalone (no SearXNG)
+# Standalone (no SearXNG)
 docker build -t minicrawl .
 docker run -d --name minicrawl -p 3000:3000 minicrawl:latest
 ```
 
+### Customizing SearXNG
+
+Edit `searxng/settings.yml` to add or remove search engines, then restart:
+
+```bash
+docker compose restart searxng
+```
+
+## How It Works
+
+```
+┌─────────────┐     POST /v1/scrape     ┌──────────────────┐
+│   Your App  │ ──────────────────────► │   MiniCrawl API  │
+│   / CLI     │                         │   (port 3000)    │
+│   / Agent   │ ◄────────────────────── │                  │
+└─────────────┘     JSON response       └──────┬───────┬───┘
+                                               │       │
+                                    ┌──────────┘       └──────────┐
+                                    ▼                           ▼
+                           ┌─────────────────┐         ┌─────────────────┐
+                           │  Web Pages /    │         │  SearXNG/DDG    │
+                           │  Sites          │         │  (search only)  │
+                           └─────────────────┘         └─────────────────┘
+```
+
+### Scraping Pipeline
+
+1. **Fetch** — HTTP GET with realistic browser headers to avoid blocking, 10MB body limit
+2. **Parse** — goquery extracts metadata (title, description, language, dates, author, OG tags, JSON-LD)
+3. **Extract** — go-readability pulls the main article content (when `onlyMainContent: true`)
+4. **Convert** — html-to-markdown converts HTML to clean markdown
+5. **Enrich** — add sections (heading + summary), content chunks, page type classification, truncation info
+6. **Format** — return requested output formats (markdown, HTML, metadata, JSON)
+
+### Search Pipeline
+
+1. **Route** — choose SearXNG or DuckDuckGo based on config/`backend` parameter
+2. **Query** — send search request to the chosen backend
+3. **Normalize** — convert results to a uniform format with source, relevance score, and published date
+4. **Scrape** — (optional) scrape each result URL into full markdown
+5. **Return** — structured JSON with `total_results` and `backend_used`
+
+### Crawl Pipeline
+
+1. **Start** — begin at the root URL, depth 0
+2. **Fetch & convert** — scrape each page to markdown with title
+3. **Discover** — extract all same-domain HTML links
+4. **Queue** — add discovered URLs to the BFS queue with incremented depth
+5. **Repeat** — up to `limit` pages and `maxDepth` depth, with 5 concurrent workers
+
+## Concurrency & Rate Limiting
+
+| Limit | Value | Behavior |
+|-------|-------|----------|
+| Max concurrent requests | 20 | Returns HTTP 429 "too many concurrent requests" when exceeded |
+| Max concurrent scrapes | 10 (batch-scrape) | Workers for batch operations |
+| Max concurrent crawls | 5 | Workers for crawl operations |
+| Body size limit | 10 MB | Per request (scrape, crawl) |
+| Request timeout | Configurable (default 30s) | Per scrape request, max 60s |
+
 ## Requirements
 
-- Go 1.21+ (for building from source)
-- Docker & Docker Compose (for the recommended experience)
-- Dependencies (via `go mod tidy`):
-  - `github.com/go-chi/chi/v5` — HTTP router
-  - `github.com/PuerkitoBio/goquery` — HTML parsing
-  - `github.com/go-shiori/go-readability` — Main content extraction
-  - `github.com/JohannesKaufmann/html-to-markdown/v2` — HTML → Markdown conversion
+- **Go 1.25+** (for building from source)
+- **Docker & Docker Compose** (for the full experience with SearXNG)
+- No external databases or services required
+
+### Dependencies
+
+| Library | Purpose |
+|---------|---------|
+| `github.com/go-chi/chi/v5` | HTTP router |
+| `github.com/PuerkitoBio/goquery` | HTML parsing and DOM traversal |
+| `github.com/go-shiori/go-readability` | Main content extraction (article/mode) |
+| `github.com/JohannesKaufmann/html-to-markdown/v2` | HTML → Markdown conversion |
+
+## Roadmap
+
+- [x] Scrape any URL → markdown with metadata
+- [x] Web search via SearXNG or DuckDuckGo
+- [x] Crawl websites with depth/page limits
+- [x] URL discovery (HTML links + sitemaps)
+- [x] Batch scraping with concurrency
+- [x] LLM-ready output (sections, tokens, truncation)
+- [ ] Pagination support in search results
+- [ ] Custom output templates
+- [ ] Webhook/callback for long-running crawls
+- [ ] Content diffing and change detection
+
+## License
+
+MIT
