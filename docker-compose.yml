@@ -1,0 +1,42 @@
+# MiniCrawl + SearXNG — Built-in Web Search
+# SearXNG is bundled as an internal sidecar for zero-key meta-search.
+# MiniCrawl is the public LLM-facing API; SearXNG is not exposed externally.
+
+name: minicrawl
+
+services:
+  # --- MiniCrawl API (public) ---
+  api:
+    build: .
+    container_name: minicrawl-api
+    restart: unless-stopped
+    ports:
+      - "${MINICRAWL_PORT:-3000}:3000"
+    environment:
+      - PORT=3000
+      - SEARXNG_URL=http://searxng:8080
+    depends_on:
+      searxng:
+        condition: service_started
+
+  # --- SearXNG sidecar (internal only, not exposed) ---
+  searxng:
+    image: docker.io/searxng/searxng:${SEARXNG_VERSION:-latest}
+    container_name: minicrawl-searxng
+    restart: unless-stopped
+    # No ports are published — MiniCrawl is the only consumer
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml
+      - searxng-data:/var/cache/searxng/
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    environment:
+      - SEARXNG_BASE_URL=http://searxng:8080
+      - SEARXNG_SECRET_KEY=${SEARXNG_SECRET_KEY:-changeme_replace_with_a_random_secret}
+
+volumes:
+  searxng-data:

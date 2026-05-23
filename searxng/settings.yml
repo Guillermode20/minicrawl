@@ -1,0 +1,132 @@
+# SearXNG settings for MiniCrawl's built-in web search sidecar
+# Override any value by editing this file or using SEARXNG_* env vars.
+# See https://docs.searxng.org/admin/settings/settings.html
+
+general:
+  instance_name: "MiniCrawl Built-in Search"
+  debug: false
+  enable_metrics: false
+  privacypolicy_url: false
+  donation_url: false
+  contact_url: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  autocomplete_min: 4
+  favicon_resolver: ""
+  default_lang: "en"
+  ban_time_on_fail: 5
+  max_ban_time_on_fail: 120
+  suspended_times:
+    SearxEngineAccessDenied: 180
+    SearxEngineCaptcha: 3600
+    SearxEngineTooManyRequests: 180
+    cf_SearxEngineCaptcha: 1296000
+    cf_SearxEngineAccessDenied: 86400
+    recaptcha_SearxEngineCaptcha: 604800
+  formats:
+    - html
+    - json          # JSON is required by MiniCrawl
+    - csv
+    - rss
+
+server:
+  port: 8080
+  bind_address: "0.0.0.0"
+  secret_key: "minicrawl-internal-searxng-key--change-in-production"
+  base_url: false
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  http_protocol_version: "1.0"
+  method: "POST"
+  default_http_headers:
+    X-Content-Type-Options: nosniff
+    X-Download-Options: noopen
+    X-Robots-Tag: noindex, nofollow
+    Referrer-Policy: no-referrer
+
+ui:
+  static_path: ""
+  templates_path: ""
+  default_theme: simple
+  default_locale: "en"
+  query_in_title: false
+  center_alignment: false
+
+# Use default engine configuration but keep only zero-key general web engines.
+# This avoids API keys while providing broad search coverage.
+# Override searxng/settings.yml to add paid/private providers later.
+use_default_settings: true
+engines:
+  # Zero-key general web search engines
+  # DuckDuckGo — free, no API key required
+  - name: duckduckgo
+    engine: duckduckgo
+    shortcut: ddg
+    disabled: false
+
+  # Google — free (rate-limited without API key)
+  - name: google
+    engine: google
+    shortcut: g
+    disabled: false
+
+  # Startpage — free, privacy-focused
+  - name: startpage
+    engine: startpage
+    shortcut: sp
+    disabled: false
+
+  # Qwant — free, European privacy search
+  - name: qwant
+    engine: qwant
+    shortcut: qw
+    disabled: false
+
+  # Mojeek — free, independent search index
+  - name: mojeek
+    engine: mojeek
+    shortcut: mo
+    disabled: false
+
+  # Marginalia — free, text-focused search engine
+  - name: marginalia
+    engine: marginalia
+    shortcut: mg
+    disabled: false
+
+  # Wikipedia — general knowledge
+  - name: wikipedia
+    engine: wikipedia
+    shortcut: wp
+    disabled: false
+
+  # Brave search — free tier
+  - name: brave
+    engine: brave
+    shortcut: br
+    disabled: false
+
+# Disable engines that require API keys or are not general web search
+# (they won't be loaded since use_default_settings is true but we keep only the above)
+
+outgoing:
+  request_timeout: 10.0
+  max_request_timeout: 15.0
+  useragent_suffix: " (MiniCrawl/1.0; +https://github.com/minicrawl)"
+  # Use a rotating set of user agents to avoid blocking
+  extra_useragent: ""
+  # When behind a proxy, uncomment and configure:
+  # proxies:
+  #   all://:
+  #     - socks5h://proxy:1080
+  #     - http://proxy:8080
+  #   http://:
+  #     - http://proxy:8080
+  #   https://:
+  #     - socks5h://proxy:1080
+
+# Plugins — let use_default_settings handle the default plugin list
+# See https://docs.searxng.org/admin/settings/settings_plugins.html
